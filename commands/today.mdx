@@ -1,0 +1,87 @@
+---
+title: "today"
+description: "Print a summary of today's token usage grouped by model, with estimated cost."
+---
+
+The `today` command queries `~/.claude/usage.db` for all turns recorded on the current calendar date and prints a table grouped by model, with session count, cache token totals, and estimated cost.
+
+## Usage
+
+<CodeGroup>
+
+```bash macOS / Linux
+python3 cli.py today
+```
+
+```bash Windows
+python cli.py today
+```
+
+</CodeGroup>
+
+## Requirements
+
+The database must exist before running this command. If `~/.claude/usage.db` is not found, you will see:
+
+```text
+Database not found. Run: python cli.py scan
+```
+
+Run [`scan`](/commands/scan) first to create and populate the database.
+
+## Sample output
+
+```text
+------------------------------------------------------------
+  Today's Usage  (2026-04-08)
+------------------------------------------------------------
+  claude-sonnet-4-6               turns=42    in=1.2M     out=85.3K   cost=$0.0142
+  claude-haiku-4-5                turns=8     in=124.5K   out=9.1K    cost=$0.0001
+------------------------------------------------------------
+  TOTAL                           turns=50    in=1.3M     out=94.4K   cost=$0.0143
+
+  Sessions today:   4
+  Cache read:       312.7K
+  Cache creation:   48.2K
+------------------------------------------------------------
+```
+
+Each row represents one model used today. The columns are:
+
+| Column | Description |
+|---|---|
+| model | Model name as recorded in the JSONL transcript |
+| turns | Number of assistant turns with non-zero token usage |
+| in | Input tokens formatted as K or M |
+| out | Output tokens formatted as K or M |
+| cost | Estimated cost calculated by `calc_cost()` |
+
+The footer shows total distinct sessions, total cache read tokens, and total cache creation tokens across all models.
+
+## Cost calculation
+
+Cost is computed by `calc_cost()` in `cli.py`. The formula uses per-model input and output rates, with cache tokens calculated as fractions of the input rate:
+
+```python
+def calc_cost(model, inp, out, cache_read, cache_creation):
+    p = get_pricing(model)
+    return (
+        inp            * p["input"]  / 1_000_000 +
+        out            * p["output"] / 1_000_000 +
+        cache_read     * p["input"]  * 0.10 / 1_000_000 +
+        cache_creation * p["input"]  * 1.25 / 1_000_000
+    )
+```
+
+Cache read tokens are billed at 10% of the input rate; cache creation tokens are billed at 125% of the input rate. Rates are looked up from the `PRICING` dict in `cli.py`:
+
+| Model | Input ($/MTok) | Output ($/MTok) |
+|-------|---------------:|----------------:|
+| `claude-opus-4-6` / `claude-opus-4-5` | $15.00 | $75.00 |
+| `claude-sonnet-4-6` / `claude-sonnet-4-5` | $3.00 | $15.00 |
+| `claude-haiku-4-5` / `claude-haiku-4-6` | $0.80 | $4.00 |
+| Any other model (default) | $3.00 | $15.00 |
+
+<Note>
+  The terminal commands (`today`, `stats`) use the pricing table in `cli.py`, which applies the default sonnet rate (`$3.00` input / `$15.00` output) to any model not explicitly listed. The browser dashboard uses a separate, more detailed pricing table with distinct cache read and cache write rates.
+</Note>

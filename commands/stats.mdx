@@ -1,0 +1,82 @@
+---
+title: "stats"
+description: "Print all-time usage statistics including token totals, cost breakdown by model, top projects, and daily averages."
+---
+
+The `stats` command queries `~/.claude/usage.db` and prints a comprehensive all-time summary: overall token counts, estimated cost, a per-model breakdown, your top 5 projects by total tokens, and daily averages over the last 30 days.
+
+## Usage
+
+<CodeGroup>
+
+```bash macOS / Linux
+python3 cli.py stats
+```
+
+```bash Windows
+python cli.py stats
+```
+
+</CodeGroup>
+
+## Requirements
+
+The database must exist before running this command. If `~/.claude/usage.db` is not found, you will see:
+
+```text
+Database not found. Run: python cli.py scan
+```
+
+Run [`scan`](/commands/scan) first to create and populate the database.
+
+## Sample output
+
+```text
+============================================================
+  Claude Code Usage - All-Time Statistics
+============================================================
+  Period:           2026-02-14 to 2026-04-08
+  Total sessions:   312
+  Total turns:      8.4K
+
+  Input tokens:     142.6M      (raw prompt tokens)
+  Output tokens:    9.3M        (generated tokens)
+  Cache read:       87.2M       (90% cheaper than input)
+  Cache creation:   14.1M       (25% premium on input)
+
+  Est. total cost:  $0.6721
+------------------------------------------------------------
+  By Model:
+    claude-sonnet-4-6               sessions=278  turns=7.8K   in=138.4M   out=8.9M    cost=$0.6422
+    claude-haiku-4-5                sessions=34   turns=600    in=4.2M     out=390.1K  cost=$0.0055
+------------------------------------------------------------
+  Top Projects:
+    work/my-api                         sessions=84   turns=2.4K   tokens=54.3M
+    personal/dotfiles                   sessions=47   turns=1.1K   tokens=18.7M
+    work/frontend                       sessions=38   turns=890    tokens=14.2M
+    personal/scripts                    sessions=21   turns=450    tokens=6.8M
+    work/docs                           sessions=19   turns=380    tokens=5.1M
+------------------------------------------------------------
+  Daily Average (last 30 days):
+    Input:   4.8M
+    Output:  312.4K
+============================================================
+```
+
+## Output sections
+
+**Header** — date range from the earliest to the most recent session, total session count, and total turns.
+
+**Token counts** — all-time totals for input, output, cache read, and cache creation tokens, with a note on relative pricing for each type.
+
+**Estimated total cost** — sum of `calc_cost()` across all models.
+
+**By model** — per-model breakdown of sessions, turns, input/output tokens, and estimated cost, ordered by total tokens descending.
+
+**Top projects** — the five projects with the highest combined input+output token usage, showing sessions, turns, and combined token count.
+
+**Daily averages** — mean input and output tokens per active day over the most recent 30 days. This section is omitted if there is no usage in the last 30 days.
+
+<Note>
+  The `stats` command uses the `PRICING` table in `cli.py`, which includes a `"default"` entry (`$3.00` input / `$15.00` output per million tokens). Any model not explicitly listed falls back to this default rate — so all models contribute to the cost estimate in the terminal output. See [cost estimation](/reference/cost-estimation) for full pricing details.
+</Note>

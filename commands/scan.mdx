@@ -1,0 +1,75 @@
+---
+title: "scan"
+description: "Parse Claude Code JSONL files and write token usage data to a local SQLite database."
+---
+
+The `scan` command reads every `.jsonl` file inside `~/.claude/projects/`, extracts token usage from assistant turns, and stores the results in `~/.claude/usage.db`. Run it before using any other command.
+
+## Usage
+
+<CodeGroup>
+
+```bash macOS / Linux
+python3 cli.py scan
+```
+
+```bash Windows
+python cli.py scan
+```
+
+</CodeGroup>
+
+## What it does
+
+Claude Code writes one JSONL transcript file per session to `~/.claude/projects/`. Each line is a JSON record describing a user or assistant turn. The `scan` command:
+
+1. Finds all `.jsonl` files under `~/.claude/projects/` recursively.
+2. Parses each file and extracts token counts, model names, timestamps, and working directory from `assistant` turn records.
+3. Aggregates per-turn data into session-level summaries.
+4. Writes sessions and individual turns to `~/.claude/usage.db`.
+
+The source directory is controlled by the `PROJECTS_DIR` constant in `scanner.py`:
+
+```text
+~/.claude/projects/
+```
+
+## Incremental behavior
+
+Every processed file is recorded in the `processed_files` table with its full path and modification time (`mtime`). On subsequent runs:
+
+- **Unchanged files** — if the stored `mtime` matches the file's current `mtime`, the file is skipped entirely.
+- **New files** — files with no entry in `processed_files` are fully parsed and marked `[NEW]`.
+- **Changed files** — files whose `mtime` has changed are re-opened. Only lines beyond the previously recorded line count are processed, so existing turns are not duplicated. These are marked `[UPD]`.
+
+<Note>
+Re-running `scan` after a short coding session is fast — only new or modified files are processed. Files that have not changed since the last scan are skipped without being read.
+</Note>
+
+## Sample output
+
+```text
+Scanning /Users/you/.claude/projects/ ...
+  [NEW] my-project/-Users-you-code-my-project/2026-04-07T14-23-11.jsonl
+  [NEW] my-project/-Users-you-code-my-project/2026-04-07T16-45-02.jsonl
+  [UPD] another-project/-Users-you-code-another-project/2026-04-08T09-12-44.jsonl
+
+Scan complete:
+  New files:     2
+  Updated files: 1
+  Skipped files: 14
+  Turns added:   87
+  Sessions seen: 3
+```
+
+Each file line is prefixed with `[NEW]` for files being processed for the first time, or `[UPD]` for files that have grown since the last scan. The summary shows how many files were processed or skipped and how many turns and sessions were added.
+
+## What gets stored
+
+The database contains three tables:
+
+| Table | Contents |
+|---|---|
+| `turns` | One row per assistant turn: `session_id`, `timestamp`, `model`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_creation_tokens`, `tool_name`, `cwd` |
+| `sessions` | Aggregated per-session totals: token sums, turn count, model, project name, first/last timestamps |
+| `processed_files` | One row per `.jsonl` file: `path`, `mtime`, `lines` — used for incremental updates |

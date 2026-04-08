@@ -1,0 +1,130 @@
+---
+title: "Data model"
+description: "SQLite database schema used by Claude Usage Dashboard to store session and turn data."
+---
+
+Claude Usage Dashboard stores all usage data in a local SQLite database at `~/.claude/usage.db`. The database is created automatically on the first `scan`.
+
+You can inspect it directly using the SQLite CLI:
+
+```bash
+sqlite3 ~/.claude/usage.db
+```
+
+## Tables
+
+### `sessions`
+
+One row per Claude Code session. A session maps to a single JSONL file in `~/.claude/projects/`.
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `session_id` | TEXT (PK) | Unique session identifier from Claude Code |
+| `project_name` | TEXT | Last two path components of the working directory (see [Project name derivation](#project-name-derivation)) |
+| `first_timestamp` | TEXT | ISO 8601 timestamp of the first turn in the session |
+| `last_timestamp` | TEXT | ISO 8601 timestamp of the most recent turn |
+| `git_branch` | TEXT | Git branch active at session time, if available |
+| `total_input_tokens` | INTEGER | Sum of input tokens across all turns |
+| `total_output_tokens` | INTEGER | Sum of output tokens across all turns |
+| `total_cache_read` | INTEGER | Sum of cache read tokens across all turns |
+| `total_cache_creation` | INTEGER | Sum of cache creation tokens across all turns |
+| `model` | TEXT | Model used in the session (last seen model wins) |
+| `turn_count` | INTEGER | Number of turns recorded in this session |
+
+### `turns`
+
+One row per assistant turn with token usage. Only turns with non-zero token counts are recorded.
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `id` | INTEGER (PK AUTOINCREMENT) | Auto-incrementing row identifier |
+| `session_id` | TEXT | Foreign key to `sessions.session_id` |
+| `timestamp` | TEXT | ISO 8601 timestamp of the turn |
+| `model` | TEXT | Model used for this specific turn |
+| `input_tokens` | INTEGER | Input tokens billed for this turn |
+| `output_tokens` | INTEGER | Output tokens generated in this turn |
+| `cache_read_tokens` | INTEGER | Tokens served from the prompt cache |
+| `cache_creation_tokens` | INTEGER | Tokens written to the prompt cache |
+| `tool_name` | TEXT | Name of the first tool called in this turn, if any |
+| `cwd` | TEXT | Working directory at the time of the turn |
+
+### `processed_files`
+
+Tracks which JSONL files have been scanned and how many lines were processed. Used to enable incremental updates.
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `path` | TEXT (PK) | Absolute path to the JSONL file |
+| `mtime` | REAL | File modification time (Unix timestamp) used to detect changes |
+| `lines` | INTEGER | Number of lines processed on the last scan |
+
+## Indexes
+
+Three indexes are created to speed up common queries:
+
+| Index | Table | Column |
+|-------|-------|--------|
+| `idx_turns_session` | `turns` | `session_id` |
+| `idx_turns_timestamp` | `turns` | `timestamp` |
+| `idx_sessions_first` | `sessions` | `first_timestamp` |
+
+## Project name derivation
+
+The `project_name` column is derived from the `cwd` (current working directory) of the session. The scanner takes the last two path components of `cwd`:
+
+```
+/home/user/work/myapp  →  work/myapp
+/Users/alice/projects/api-server  →  projects/api-server
+```
+
+This logic lives in `scanner.py`:
+
+```python
+def project_name_from_cwd(cwd):
+    parts = cwd.replace("\\", "/").rstrip("/").split("/")
+    if len(parts) >= 2:
+        return "/".join(parts[-2:])
+    return parts[-1] if parts else "unknown"
+```
+
+## Example queries
+
+Explore your data directly with the SQLite CLI:
+
+```bash
+sqlite3 ~/.claude/usage.db
+```
+
+```sql
+-- Token usage by model across all time
+SELECT
+    model,
+    SUM(input_tokens)            AS input,
+    SUM(output_tokens)           AS output,
+    SUM(cache_read_tokens)       AS cache_read,
+    SUM(cache_creation_tokens)   AS cache_creation,
+    COUNT(*)                     AS turns
+FROM turns
+GROUP BY model
+ORDER BY input + output DESC;
+```
+
+```sql
+-- Sessions from today
+SELECT session_id, project_name, first_timestamp, turn_count, model
+FROM sessions
+WHERE substr(last_timestamp, 1, 10) = date('now')
+ORDER BY last_timestamp DESC;
+```
+
+```sql
+-- Daily token totals for the last 30 days
+SELECT
+    substr(timestamp, 1, 10)   AS day,
+    SUM(input_tokens)          AS input,
+    SUM(output_tokens)         AS output
+FROM turns
+WHERE timestamp >= datetime('now', '-30 days')
+GROUP BY day
+ORDER BY day;
+```

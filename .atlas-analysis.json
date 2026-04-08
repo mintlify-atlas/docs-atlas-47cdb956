@@ -1,0 +1,69 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "Claude Usage Dashboard",
+  "projectDescription": "A zero-dependency local dashboard that reads Claude Code's JSONL session logs and visualizes token usage, costs, and session history across all plan types.",
+  "theme": "palm",
+  "primaryColor": "#949494",
+  "lightColor": "#323232",
+  "darkColor": "#d1d1d1",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Commands",
+            "pages": [
+              "commands/scan",
+              "commands/today",
+              "commands/stats",
+              "commands/dashboard"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/cost-estimation",
+              "reference/data-model",
+              "reference/how-it-works"
+            ]
+          },
+          {
+            "group": "Help",
+            "pages": [
+              "help/troubleshooting",
+              "help/faq"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Zero-dependency installation — pure Python standard library only",
+    "Incremental JSONL scanner that tracks file modification times for fast re-scans",
+    "SQLite-backed storage at ~/.claude/usage.db for persistent history",
+    "Browser dashboard with Chart.js charts: daily token usage, model breakdown, top projects",
+    "Model filter with bookmarkable URLs and configurable time ranges (7d/30d/90d/all)",
+    "Terminal commands for quick stats: today's usage and all-time statistics",
+    "API cost estimation based on Anthropic pricing for opus, sonnet, and haiku models",
+    "Works across API, Pro, and Max plans — reads local logs regardless of subscription"
+  ],
+  "publicApiSurface": [
+    "cli.py scan — parse JSONL files and populate ~/.claude/usage.db",
+    "cli.py today — print today's token usage by model in the terminal",
+    "cli.py stats — print all-time statistics including top projects and daily averages",
+    "cli.py dashboard — run scan then open http://localhost:8080 browser dashboard",
+    "scanner.scan(projects_dir, db_path, verbose) — programmatic scan function",
+    "scanner.parse_jsonl_file(filepath) — parse a single JSONL transcript file",
+    "dashboard.get_dashboard_data(db_path) — retrieve structured dashboard data as a dict",
+    "dashboard.serve(port) — start the local HTTP server"
+  ]
+}

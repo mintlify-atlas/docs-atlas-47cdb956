@@ -1,0 +1,104 @@
+---
+title: "Troubleshooting"
+description: "Solutions to common issues with Claude Usage Dashboard."
+---
+
+<AccordionGroup>
+
+  <Accordion title='"Database not found. Run: python cli.py scan"'>
+    The database at `~/.claude/usage.db` does not exist yet. This error appears when you run `today`, `stats`, or `dashboard` before scanning for the first time.
+
+    Run the scan command to create and populate the database:
+
+    ```bash
+    python3 cli.py scan
+    ```
+
+    <Note>
+      On Windows, use `python` instead of `python3`.
+    </Note>
+  </Accordion>
+
+  <Accordion title="No JSONL files found / scan shows 0 new files">
+    The scanner looks for `*.jsonl` files under `~/.claude/projects/`. If that directory does not exist or contains no files, the scan completes with zero results.
+
+    Claude Code creates one JSONL file per session in `~/.claude/projects/` the first time you run a session. If you have never run Claude Code, that directory will not exist yet.
+
+    Check whether the directory exists and contains files:
+
+    ```bash
+    ls ~/.claude/projects/
+    ```
+
+    If the directory is empty or missing, start a Claude Code session and then re-run the scan.
+  </Accordion>
+
+  <Accordion title="Dashboard shows no data after scan">
+    Two common causes:
+
+    **All files were skipped.** The scanner skips files whose modification time has not changed since the last scan. Check the scan output for the `Skipped files` count:
+
+    ```
+    Scan complete:
+      New files:     0
+      Updated files: 0
+      Skipped files: 12
+    ```
+
+    If all files are skipped and you expect new data, the files may not have been modified. Running a new Claude Code session will produce new or updated JSONL files that the scanner will pick up.
+
+    **Model filter is set to a specific model.** The dashboard defaults to billable models only. If your sessions used a model not included in the current filter, no data will appear. Open the dashboard and select **All** from the model filter.
+  </Accordion>
+
+  <Accordion title='Cost shows "n/a" for a model'>
+    Cost estimation only applies to models whose name contains `opus`, `sonnet`, or `haiku`. Any model that does not match one of those strings — including local models, experimental models, or unknown model names — is excluded from cost calculation and shown as `n/a`.
+
+    This is by design. Local and custom models do not have Anthropic API pricing, so no estimate can be calculated.
+  </Accordion>
+
+  <Accordion title="Port 8080 already in use">
+    The dashboard server binds to port 8080. If another process is already using that port, the server will fail to start.
+
+    Find and stop the process using port 8080:
+
+    ```bash
+    # macOS / Linux
+    lsof -i :8080
+    kill <PID>
+    ```
+
+    ```bash
+    # Windows
+    netstat -ano | findstr :8080
+    taskkill /PID <PID> /F
+    ```
+
+    Alternatively, open `dashboard.py` and change the port number passed to `serve()` to any available port, then access the dashboard at `http://localhost:<port>`.
+  </Accordion>
+
+  <Accordion title='`python3` not found on Windows'>
+    On Windows, the Python executable is typically named `python`, not `python3`. Replace `python3` with `python` in all commands:
+
+    ```bash
+    python cli.py scan
+    python cli.py dashboard
+    ```
+  </Accordion>
+
+  <Accordion title="Warning: error reading [filepath]">
+    This warning appears when the scanner encounters a line in a JSONL file that cannot be parsed as valid JSON:
+
+    ```
+    Warning: error reading /Users/you/.claude/projects/.../session.jsonl: ...
+    ```
+
+    The scanner skips the invalid line and continues processing the rest of the file. This is usually harmless — a single malformed line does not prevent the rest of the session data from being recorded.
+  </Accordion>
+
+  <Accordion title="Cowork sessions not appearing">
+    Cowork sessions run server-side and do not write local JSONL transcripts to `~/.claude/projects/`. Because the scanner only reads local files, Cowork sessions cannot be tracked by Claude Usage Dashboard.
+
+    Sessions from the Claude Code CLI, the VS Code extension, and Dispatched Code sessions are all captured.
+  </Accordion>
+
+</AccordionGroup>

@@ -1,0 +1,101 @@
+---
+title: "Cost estimation"
+description: "How Claude Usage Dashboard calculates estimated API costs from token usage data — covering both terminal commands and the browser dashboard."
+---
+
+Cost estimates are calculated using Anthropic API pricing. The terminal commands (`today`, `stats`) and the browser dashboard use separate pricing tables with slightly different structures.
+
+<Warning>
+  These prices reflect Anthropic **API** usage. If you use Claude Code on a Max or Pro subscription, you pay subscription pricing — not per-token. The cost estimates shown do not represent charges to your subscription account.
+</Warning>
+
+<Note>
+  Pricing is based on Anthropic API pricing as of April 2026.
+</Note>
+
+## Terminal commands (cli.py)
+
+The `today` and `stats` commands use `calc_cost()` in `cli.py`. The formula multiplies token counts by per-model input/output rates, with cache tokens calculated as fractions of the input rate:
+
+```python
+def calc_cost(model, inp, out, cache_read, cache_creation):
+    p = get_pricing(model)
+    return (
+        inp            * p["input"]  / 1_000_000 +
+        out            * p["output"] / 1_000_000 +
+        cache_read     * p["input"]  * 0.10 / 1_000_000 +
+        cache_creation * p["input"]  * 1.25 / 1_000_000
+    )
+```
+
+- Cache read tokens are billed at **10%** of the input rate.
+- Cache creation tokens are billed at **125%** of the input rate.
+
+### CLI pricing table
+
+All prices are in USD per million tokens (MTok).
+
+| Model | Input | Output |
+|-------|------:|-------:|
+| `claude-opus-4-6` | $15.00 | $75.00 |
+| `claude-opus-4-5` | $15.00 | $75.00 |
+| `claude-sonnet-4-6` | $3.00 | $15.00 |
+| `claude-sonnet-4-5` | $3.00 | $15.00 |
+| `claude-haiku-4-5` | $0.80 | $4.00 |
+| `claude-haiku-4-6` | $0.80 | $4.00 |
+| Any other model (default) | $3.00 | $15.00 |
+
+Any model not found in the table falls back to the default sonnet rate (`$3.00` / `$15.00`). All models contribute to the cost estimate in terminal output.
+
+## Browser dashboard (dashboard.py)
+
+The browser dashboard uses a separate JavaScript `calcCost()` function with a more detailed pricing table that includes explicit per-token rates for cache reads and cache writes:
+
+```javascript
+function calcCost(model, inp, out, cacheRead, cacheCreation) {
+  if (!isBillable(model)) return 0;
+  const p = getPricing(model);
+  if (!p) return 0;
+  return (
+    inp           * p.input       / 1e6 +
+    out           * p.output      / 1e6 +
+    cacheRead     * p.cache_read  / 1e6 +
+    cacheCreation * p.cache_write / 1e6
+  );
+}
+```
+
+### Dashboard pricing table
+
+All prices are in USD per million tokens (MTok).
+
+| Model | Input | Output | Cache write | Cache read |
+|-------|------:|-------:|------------:|-----------:|
+| `claude-opus-4-6` | $6.15 | $30.75 | $7.69 | $0.61 |
+| `claude-opus-4-5` | $6.15 | $30.75 | $7.69 | $0.61 |
+| `claude-sonnet-4-6` | $3.69 | $18.45 | $4.61 | $0.37 |
+| `claude-sonnet-4-5` | $3.69 | $18.45 | $4.61 | $0.37 |
+| `claude-haiku-4-5` | $1.23 | $6.15 | $1.54 | $0.12 |
+| `claude-haiku-4-6` | $1.23 | $6.15 | $1.54 | $0.12 |
+
+### Billability rule
+
+The dashboard only calculates costs for models whose name contains `opus`, `sonnet`, or `haiku`. All other models — including local, custom, or unknown model names — show `n/a` in the cost column.
+
+```javascript
+function isBillable(model) {
+  if (!model) return false;
+  const m = model.toLowerCase();
+  return m.includes('opus') || m.includes('sonnet') || m.includes('haiku');
+}
+```
+
+### Model matching
+
+When looking up a price for a model string, the dashboard uses a three-step fallback:
+
+1. **Exact match** — check if the model string is a key in the pricing table (e.g. `claude-sonnet-4-6`)
+2. **Prefix match** — check if the model string starts with any pricing table key
+3. **Substring match** — if the model contains `opus`, `sonnet`, or `haiku`, use the corresponding latest model's pricing
+
+If none of these match, the model is treated as non-billable and cost is shown as `n/a`.

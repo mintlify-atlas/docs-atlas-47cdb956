@@ -1,0 +1,125 @@
+---
+title: "How it works"
+description: "End-to-end data pipeline: from Claude Code JSONL logs to the browser dashboard."
+---
+
+Claude Usage Dashboard reads log files written by Claude Code, stores parsed data in SQLite, and serves a browser dashboard over a local HTTP server. No data leaves your machine.
+
+## Where Claude Code writes logs
+
+Every Claude Code session writes a JSONL file to `~/.claude/projects/`. Each line in the file is a JSON record representing one event — a user message, an assistant response, or metadata.
+
+The path structure is:
+
+```
+~/.claude/projects/
+└── <encoded-project-path>/
+    └── <session-id>.jsonl
+```
+
+## JSONL record structure
+
+Each turn produces an `assistant`-type record. Token usage and model information are nested inside `message`:
+
+```json
+{
+  "type": "assistant",
+  "sessionId": "abc123",
+  "timestamp": "2026-04-08T14:23:01.000Z",
+  "cwd": "/home/user/work/myapp",
+  "gitBranch": "main",
+  "message": {
+    "model": "claude-sonnet-4-6",
+    "usage": {
+      "input_tokens": 1240,
+      "output_tokens": 312,
+      "cache_creation_input_tokens": 800,
+      "cache_read_input_tokens": 4200
+    },
+    "content": [
+      { "type": "tool_use", "name": "Bash", "id": "..." }
+    ]
+  }
+}
+```
+
+The scanner reads `message.usage.input_tokens`, `message.usage.output_tokens`, `message.usage.cache_creation_input_tokens`, `message.usage.cache_read_input_tokens`, and `message.model` from each `assistant`-type record.
+
+## Scanner pipeline
+
+<Steps>
+  <Step title="Glob all JSONL files">
+    The scanner searches `~/.claude/projects/**/*.jsonl` recursively and sorts the results by path.
+  </Step>
+  <Step title="Check modification time">
+    For each file, the scanner reads its `mtime` from the filesystem and compares it to the `mtime` stored in the `processed_files` table. Files whose modification time has not changed are skipped.
+  </Step>
+  <Step title="Parse new or updated files">
+    New files are parsed from line 1. Updated files are parsed only from the line number recorded in `processed_files.lines` — lines already processed are skipped. Only `assistant`-type records with non-zero token counts are kept.
+  </Step>
+  <Step title="Upsert sessions and insert turns">
+    Session metadata is upserted into the `sessions` table (token totals are added to existing rows). New turns are appended to the `turns` table.
+  </Step>
+  <Step title="Record file as processed">
+    The file's current `mtime` and total line count are written to `processed_files`. On the next scan, only lines beyond this count will be re-read if the file has grown.
+  </Step>
+</Steps>
+
+## Incremental updates
+
+When a JSONL file grows between scans (Claude Code appended new turns), the scanner reads only the new lines:
+
+```python
+# Only process lines beyond the previously recorded line count
+for i, line in enumerate(f):
+    if i < old_lines:
+        continue
+    # process new line
+```
+
+If the file has the same `mtime` or the same line count as before, it is skipped entirely. This makes repeated `scan` calls fast even with large histories.
+
+## Dashboard server
+
+The dashboard server is a standard `http.server.HTTPServer` bound to `localhost:8080`. It exposes two routes:
+
+| Route | Method | Response |
+|-------|--------|----------|
+| `GET /` | GET | HTML page with embedded Chart.js dashboard |
+| `GET /api/data` | GET | JSON payload with all sessions and daily token data |
+
+The `get_dashboard_data()` function in `dashboard.py` queries SQLite and returns:
+
+- `all_models` — list of model names seen in `turns`, ordered by total token volume
+- `daily_by_model` — one row per (day, model) pair with aggregated token counts and turn counts
+- `sessions_all` — all sessions ordered by `last_timestamp DESC`, with computed duration
+- `generated_at` — server timestamp for the "Updated:" display in the header
+
+## Dashboard data flow
+
+<Steps>
+  <Step title="Browser requests data">
+    On load and every 30 seconds, the browser calls `GET /api/data`.
+  </Step>
+  <Step title="Server queries SQLite">
+    `get_dashboard_data()` runs two SQL queries — one for daily per-model data, one for sessions — and returns the results as JSON.
+  </Step>
+  <Step title="Client filters and aggregates">
+    JavaScript aggregates the raw data according to the selected time range (7d / 30d / 90d / all) and model filter. All filtering happens in the browser; the server always returns the full dataset.
+  </Step>
+  <Step title="Chart.js renders charts">
+    Four visualisations are rendered: a stacked daily token bar chart, a model breakdown doughnut, a top-projects bar chart, and two data tables.
+  </Step>
+  <Step title="Auto-refresh">
+    `setInterval(loadData, 30000)` repeats the fetch every 30 seconds so the dashboard stays current while `claude` is running.
+  </Step>
+</Steps>
+
+## What is not captured
+
+| Source | Captured | Reason |
+|--------|----------|--------|
+| Claude Code CLI (`claude` command) | Yes | Writes JSONL to `~/.claude/projects/` |
+| VS Code extension (Claude Code sidebar) | Yes | Writes the same local JSONL files |
+| Dispatched Code sessions | Yes | Local JSONL transcript is created |
+| **Cowork sessions** | **No** | Session runs server-side; no JSONL transcript is written to your machine |

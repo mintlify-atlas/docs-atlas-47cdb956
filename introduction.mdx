@@ -1,0 +1,61 @@
+---
+title: "Introduction"
+description: "A local dashboard for tracking your Claude Code token usage, costs, and session history — no third-party services, no subscriptions."
+---
+
+## What is Claude Usage Dashboard?
+
+Claude Code writes detailed usage logs to your machine every time you run a session — token counts, model names, session IDs, and project paths. Claude Usage Dashboard reads those logs and turns them into charts and cost estimates that Anthropic's UI doesn't provide.
+
+It works on **API, Pro, and Max plans** — the local JSONL files exist regardless of your subscription tier.
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get up and running in under two minutes — no pip install required
+  </Card>
+  <Card title="Dashboard command" icon="gauge" href="/commands/dashboard">
+    Open the browser dashboard with charts and session history
+  </Card>
+  <Card title="Command reference" icon="terminal" href="/commands/scan">
+    Explore all four CLI commands: scan, today, stats, dashboard
+  </Card>
+  <Card title="Cost estimation" icon="dollar-sign" href="/reference/cost-estimation">
+    Understand how token costs are calculated using Anthropic pricing
+  </Card>
+</CardGroup>
+
+## What it tracks
+
+Claude Code creates one JSONL file per session in `~/.claude/projects/`. Claude Usage Dashboard scans those files and records:
+
+- **Token counts** — input, output, cache read, and cache creation tokens per turn
+- **Model** — the exact model used in each turn (e.g. `claude-sonnet-4-6`)
+- **Session metadata** — session ID, project name, timestamps, and duration
+- **Cost estimates** — calculated against Anthropic API pricing for opus, sonnet, and haiku models
+
+### Captured sources
+
+| Source | Captured |
+|--------|----------|
+| Claude Code CLI (`claude` command) | Yes |
+| VS Code extension (Claude Code sidebar) | Yes |
+| Dispatched Code sessions | Yes |
+| Cowork sessions (server-side) | No — no local JSONL transcript |
+
+## Why no pip install?
+
+The tool uses only Python's standard library: `sqlite3`, `http.server`, `json`, and `pathlib`. Anyone running Claude Code already has Python 3.8+ installed. There is nothing to install beyond cloning the repository.
+
+<Note>
+  On macOS and Linux, use `python3` instead of `python` in all commands.
+</Note>
+
+## Key features
+
+- **Zero dependencies** — pure Python standard library, no virtual environment needed
+- **Incremental scanning** — tracks file modification times so re-running `scan` is fast
+- **SQLite storage** — persistent history at `~/.claude/usage.db`
+- **Browser dashboard** — Chart.js charts for daily token usage, model breakdown, and top projects
+- **Bookmarkable filters** — model selection and time range (7d / 30d / 90d / all) are stored in the URL
+- **Terminal commands** — `today` and `stats` give quick summaries without opening a browser
+- **Auto-refresh** — the dashboard polls for new data every 30 seconds

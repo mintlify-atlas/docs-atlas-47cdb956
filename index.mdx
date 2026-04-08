@@ -1,97 +1,54 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Claude Usage Dashboard"
+description: "Track your Claude Code token usage, costs, and session history with a local dashboard — no third-party services required."
 ---
 
-## Setting up
+## The full picture for Claude Code users
 
-Get your documentation site up and running in minutes.
+Pro and Max subscribers get a progress bar. This gives you everything else.
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
+Claude Code writes detailed usage logs to your machine — token counts, model names, session IDs, project paths — regardless of your subscription plan. Claude Usage Dashboard reads those logs and renders them as charts and cost estimates directly in your browser.
 
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Get started" icon="rocket" href="/quickstart">
+    Clone, run one command, and see your usage in under two minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Browser dashboard" icon="gauge" href="/commands/dashboard">
+    Interactive charts with model filters and bookmarkable time ranges
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Terminal commands" icon="terminal" href="/commands/today">
+    Quick token and cost summaries without opening a browser
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Cost reference" icon="dollar-sign" href="/reference/cost-estimation">
+    How costs are calculated using Anthropic API pricing
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Get up and running
 
-Everything you need to create world-class documentation.
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/phuryn/claude-usage
+    cd claude-usage
+    ```
+  </Step>
+  <Step title="Launch the dashboard">
+    <CodeGroup>
+    ```bash macOS / Linux
+    python3 cli.py dashboard
+    ```
+    ```bash Windows
+    python cli.py dashboard
+    ```
+    </CodeGroup>
+    This scans your Claude Code logs, opens your browser at `http://localhost:8080`, and starts the server.
+  </Step>
+  <Step title="Explore your usage">
+    Use the model checkboxes and time range buttons to filter data. The URL updates automatically so you can bookmark your preferred view.
+  </Step>
+</Steps>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
-
-## Need inspiration?
-
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Note>
+  No `pip install`, no virtual environment, no build step. Claude Usage Dashboard uses only Python's standard library.
+</Note>

@@ -1,0 +1,77 @@
+---
+title: "FAQ"
+description: "Frequently asked questions about Claude Usage Dashboard."
+---
+
+<AccordionGroup>
+
+  <Accordion title="Does this work with all Claude Code subscription plans?">
+    Yes. Claude Usage Dashboard works on API, Pro, and Max plans. Claude Code writes local JSONL session files to `~/.claude/projects/` regardless of your subscription tier. The dashboard reads those files directly — it does not communicate with Anthropic's servers.
+  </Accordion>
+
+  <Accordion title="Does it send any data to external servers?">
+    No. Everything runs locally on your machine. The only external resource loaded is the Chart.js library, which is fetched from a CDN by your browser to render the charts. No usage data, token counts, or session information ever leaves your machine.
+  </Accordion>
+
+  <Accordion title="How accurate are the cost estimates?">
+    Cost estimates use Anthropic API pricing as of April 2026. For API users, the estimates reflect real per-token costs. For Pro and Max subscribers, your actual cost is subscription-based rather than per-token — the estimates show what the equivalent API usage would cost, not what you are charged.
+
+    See the [cost estimation reference](/reference/cost-estimation) for the full pricing table and calculation method.
+  </Accordion>
+
+  <Accordion title='Why are some models shown as "n/a" for cost?'>
+    Only models whose name contains `opus`, `sonnet`, or `haiku` are included in cost calculations. Local models, experimental models, and any model name that does not match one of those strings are excluded and shown as `n/a`.
+  </Accordion>
+
+  <Accordion title="How often does the dashboard update?">
+    The browser dashboard auto-refreshes every 30 seconds. To pick up new sessions immediately without waiting, click the refresh button in your browser or re-run the scan command:
+
+    ```bash
+    python3 cli.py scan
+    ```
+  </Accordion>
+
+  <Accordion title="Can I run multiple dashboard instances?">
+    No. Only one instance can bind to port 8080 at a time. If you try to start a second instance, it will fail with a port-in-use error. Stop the existing server with **Ctrl+C** before starting a new one.
+  </Accordion>
+
+  <Accordion title="Where is the database stored?">
+    The database is stored at `~/.claude/usage.db` — the same directory Claude Code uses for its own configuration.
+  </Accordion>
+
+  <Accordion title="Can I query the data directly with SQL?">
+    Yes. The database is a standard SQLite file. Open it with any SQLite client:
+
+    ```bash
+    sqlite3 ~/.claude/usage.db
+    ```
+
+    The main tables are `turns` (one row per assistant turn with token counts) and `sessions` (aggregated per-session statistics). A third table, `processed_files`, tracks which JSONL files have been scanned.
+  </Accordion>
+
+  <Accordion title="How does the incremental scan work?">
+    The scanner records each file's path, modification time (`mtime`), and line count in the `processed_files` table. On subsequent runs:
+
+    - Files whose `mtime` has not changed are skipped entirely.
+    - Files whose `mtime` has changed but whose line count has not grown are also skipped (the `mtime` record is updated).
+    - Files that have grown are re-opened and only the lines beyond the previously recorded line count are processed.
+
+    This makes repeated scans fast even with large session histories.
+  </Accordion>
+
+  <Accordion title="Can I reset the database and start fresh?">
+    Yes. Delete the database file and re-run the scan:
+
+    ```bash
+    rm ~/.claude/usage.db
+    python3 cli.py scan
+    ```
+
+    The scanner will treat all JSONL files as new and rebuild the database from scratch.
+
+    <Warning>
+      Deleting `~/.claude/usage.db` permanently removes all stored session history. The raw JSONL files in `~/.claude/projects/` are not affected.
+    </Warning>
+  </Accordion>
+
+</AccordionGroup>
